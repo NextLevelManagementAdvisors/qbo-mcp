@@ -13,6 +13,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
 import { resolveEnvCredentials } from "./env-credentials.js";
+import { guardRequest } from "./read-scope.js";
 
 const QBO_API_HOSTS = {
   production: "https://quickbooks.api.intuit.com",
@@ -76,6 +77,11 @@ class QboClient {
     this.baseUrl = `${QBO_API_HOSTS[config.environment]}/v3/company/${config.realmId}`;
   }
 
+  /** Identifies the company, whatever its current access token. */
+  get companyKey(): string {
+    return `${this.config.environment}/${this.config.realmId}`;
+  }
+
   /**
    * Make an authenticated request to the QBO API
    */
@@ -85,6 +91,7 @@ class QboClient {
     params?: Record<string, string>,
     body?: unknown
   ): Promise<unknown> {
+    const signal = guardRequest(method, path, body);
     let url = `${this.baseUrl}/${path}`;
 
     const searchParams = new URLSearchParams({
@@ -105,7 +112,7 @@ class QboClient {
       Accept: "application/json",
     };
 
-    const options: RequestInit = { method, headers };
+    const options: RequestInit = { method, headers, signal };
     if (body !== undefined) {
       options.body = isTextBody ? (body as string) : JSON.stringify(body);
     }
@@ -149,6 +156,7 @@ class QboClient {
    * set Content-Type — fetch derives the boundary from the FormData.
    */
   async postMultipart(path: string, form: FormData): Promise<unknown> {
+    guardRequest("POST", path);
     const url = `${this.baseUrl}/${path}?minorversion=${MINOR_VERSION}`;
     const response = await fetch(url, {
       method: "POST",
