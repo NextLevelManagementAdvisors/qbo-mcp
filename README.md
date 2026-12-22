@@ -190,6 +190,10 @@ Each entity exposes some subset of `list`, `get`, `create`, `update`, `search`. 
 
 `qbo_expenses_list_purchases`, `qbo_expenses_get_purchase`, `qbo_expenses_list_bills`, `qbo_expenses_get_bill` remain available. New work should use the dedicated `qbo_purchases_*` and `qbo_bills_*` tool families, which add create/update/search.
 
+### Code mode (3 tools)
+
+`code_mode_search`, `code_mode_execute` and `code_mode_apply` let one script call many tools and return only a summary. Reads run in a sandbox. Changes are only planned, and are made after a person agrees to them. See [docs/code-mode.md](docs/code-mode.md).
+
 ## Testing
 
 ```bash

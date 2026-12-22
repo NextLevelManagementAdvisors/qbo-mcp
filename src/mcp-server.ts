@@ -23,6 +23,7 @@ import {
 // MCP Apps (SEP-1865) invoice card: _meta advertisement + ui:// resource
 import { INVOICE_CARD_META, INVOICE_CARD_TOOL } from "./card.builder.js";
 import { registerResourceHandlers } from "./resources.js";
+import type { createCodeMode } from "./code-mode/index.js";
 // Hand-written domains for tools that don't fit the entity-config pattern
 import { expenseTools, handleExpenseTool } from "./domains/expenses.js";
 import { reportTools, handleReportTool } from "./domains/reports.js";
@@ -32,6 +33,7 @@ import {
   dispatchTool,
   entityDomains,
 } from "./entities/index.js";
+import type { ToolResult } from "./entities/types.js";
 import {
   credentialStore,
   parseEnvironment,
@@ -159,8 +161,13 @@ export function resolveGatewayCredentials(
  * The returned server is credential-agnostic — handlers read credentials at
  * call time from `credentialStore` (gateway) or `process.env` (env), so the
  * same instance can be reused across requests, or recreated per request.
+ *
+ * Pass `createCodeMode` to add the code mode tools. It is a parameter so that
+ * this module, and with it the Worker bundle, doesn't pull in the sandbox.
  */
-export function createMcpServer(): Server {
+export function createMcpServer(
+  options: { createCodeMode?: typeof createCodeMode } = {},
+): Server {
   const server = new Server(
     {
       name: "qbo-mcp",
@@ -178,13 +185,25 @@ export function createMcpServer(): Server {
   registerResourceHandlers(server);
 
   server.setRequestHandler(ListToolsRequestSchema, async () => {
-    return { tools: [navigateTool, statusTool, ...listedTools] };
+    return {
+      tools: [
+        navigateTool,
+        statusTool,
+        ...listedTools,
+        ...(codeMode?.tools ?? []),
+      ],
+    };
   });
 
-  server.setRequestHandler(CallToolRequestSchema, async (request) => {
-    const { name, arguments: args } = request.params;
-
+  const callTool = async (
+    name: string,
+    args?: Record<string, unknown>,
+    signal?: AbortSignal,
+  ): Promise<ToolResult> => {
     try {
+      const codeModeResult = await codeMode?.handle(name, args ?? {}, signal);
+      if (codeModeResult) return codeModeResult;
+
       if (name === "qbo_navigate") {
         const { domain } = args as { domain: string };
         const match = allDomains.find((d) => shortName(d.prefix) === domain);
@@ -279,7 +298,13 @@ export function createMcpServer(): Server {
         isError: true,
       };
     }
-  });
+  };
+
+  const codeMode = options.createCodeMode?.(allTools, callTool);
+
+  server.setRequestHandler(CallToolRequestSchema, async (request, extra) =>
+    callTool(request.params.name, request.params.arguments, extra.signal),
+  );
 
   return server;
 }

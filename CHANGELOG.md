@@ -9,6 +9,13 @@ manually maintained on feature branches and gets folded into the next release.
 
 ### Added
 
+- **Code mode.** `code_mode_search`, `code_mode_execute` and
+  `code_mode_apply` let one script call many tools in a QuickJS sandbox and
+  return only a summary. Reads run at once. Changes are only planned, and are
+  made after a person agrees to them. While a script runs, `QboClient` refuses
+  every request that could change the books. Not in the Cloudflare Worker
+  entry point. See [docs/code-mode.md](docs/code-mode.md).
+
 - **`QBO_CREDENTIALS_FILE`: file-based token rotation without a container
   recreate (#63).** In env mode, credentials frozen into the container
   environment at creation meant a cron-rotated `.env` + `docker restart`

@@ -17,6 +17,7 @@
 import { createServer, IncomingMessage, ServerResponse } from "node:http";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { createCodeMode } from "./code-mode/index.js";
 import { credentialStore } from "./utils/client.js";
 import {
   createMcpServer,
@@ -37,7 +38,7 @@ type AuthMode = "env" | "gateway" | "hybrid";
  * stdio is inherently single-client, so one shared server is correct here.
  */
 async function startStdioTransport(): Promise<void> {
-  const server = createMcpServer();
+  const server = createMcpServer({ createCodeMode });
   const transport = new StdioServerTransport();
   await server.connect(transport);
   console.error("QBO MCP server running on stdio");
@@ -70,7 +71,7 @@ async function handleMcpRequest(
   // including server/transport construction and the error response itself — is
   // wrapped so nothing escapes to that global handler.
   try {
-    const server = createMcpServer();
+    const server = createMcpServer({ createCodeMode });
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
